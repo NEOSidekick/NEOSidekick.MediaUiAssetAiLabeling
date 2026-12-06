@@ -1,11 +1,12 @@
-# Media UI Asset AI Labeling
-
-> **Beta:** This package is under active development.
+# Media UI Asset AI Labeling for Neos 8
 
 Adds an exclusive AI classification selector to the asset inspector in
-[flowpack/media-ui](https://github.com/Flowpack/media-ui).
+[flowpack/media-ui](https://github.com/Flowpack/media-ui). We leverage the 
+existing tags to save the data and make the UI better to use for editors.
 
 ![AI classification selector](Documentation/Images/media-ui-ai-classification.png)
+
+For Neos 9 we recommend using [neos/metadata](https://github.com/neos/metadata).
 
 ## Behaviour
 
