@@ -95,16 +95,20 @@
         return Boolean(candidate && typeof candidate.mutate === 'function' && candidate.cache);
     }
 
-    // The Neos UI plugin bundle does not expose window.__APOLLO_CLIENT__, so the client
-    // is taken from the ApolloProvider props in the React tree above the anchor element.
-    function apolloClientFromReactTree(element) {
+    function reactFiber(element) {
         // React 17+ stores the fiber as __reactFiber$, React 16 (Neos UI 8) as __reactInternalInstance$
         const fiberKey = element
             ? Object.keys(element).find(
                   (key) => key.startsWith('__reactFiber$') || key.startsWith('__reactInternalInstance$')
               )
             : null;
-        let fiber = fiberKey ? element[fiberKey] : null;
+        return fiberKey ? element[fiberKey] : null;
+    }
+
+    // The Neos UI plugin bundle does not expose window.__APOLLO_CLIENT__, so the client
+    // is taken from the ApolloProvider props in the React tree above the anchor element.
+    function apolloClientFromReactTree(element) {
+        let fiber = reactFiber(element);
 
         while (fiber) {
             const props = fiber.memoizedProps;
@@ -294,7 +298,37 @@
         return identifier?.closest('[class*="_inspector"]') || null;
     }
 
+    // The Media UI keeps its selection in a Recoil store, which the RecoilRoot provides as a context value
+    function recoilSelectedAssetId(element) {
+        let fiber = reactFiber(element);
+        while (fiber) {
+            const store = fiber.memoizedProps?.value?.current;
+            if (typeof store?.getState === 'function') {
+                const state = store.getState();
+                const atomValues = (state.nextTree || state.currentTree)?.atomValues;
+                if (!atomValues?.get) {
+                    return null;
+                }
+
+                // Media UI keeps one selection per application context (browser, selection, details);
+                // an atom that was never set is missing from the store, so the context falls back to its default
+                const context = atomValues.get('applicationContext')?.contents || 'browser';
+                const selection = atomValues.get(`selectedAssetIdForContextState__${JSON.stringify(context)}`)?.contents;
+                return typeof selection?.assetId === 'string' ? selection.assetId : null;
+            }
+            fiber = fiber.return;
+        }
+
+        return null;
+    }
+
     function selectedAssetId(anchor) {
+        const recoilAssetId = anchor ? recoilSelectedAssetId(anchor) : null;
+        if (recoilAssetId) {
+            return recoilAssetId;
+        }
+
+        // Media UI 1.x renders the identifier next to the tag field
         const inspector = anchor?.matches('.tagSelectBoxWrapper') ? anchor.parentElement : anchor;
         const identifier = inspector
             ? Array.from(inspector.querySelectorAll('dd')).find((element) =>
